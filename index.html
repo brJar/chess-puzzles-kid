@@ -2,27 +2,67 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FFF4E0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Шахматные задачки</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#F6EDDD">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 </head>
 <body>
   <div id="app">
-    <header>
-      <div id="character">🐴</div>
-      <div id="stars">⭐ 0</div>
-    </header>
-    <main>
-      <div id="board"></div>
-      <div id="message">Белые ставят мат в 1 ход</div>
-      <div id="controls">
-        <button id="hint">Подсказка</button>
-        <button id="reset">Заново</button>
+    <!-- Экран уровней -->
+    <section id="screen-levels" class="screen">
+      <header class="top">
+        <h1>Шахматные задачки</h1>
+        <div class="stats">
+          <span id="total-stars" class="pill">⭐ 0</span>
+          <span id="best-streak" class="pill">🔥 0</span>
+        </div>
+      </header>
+      <div id="levels" class="levels"></div>
+      <footer class="bottom">
+        <button id="btn-sound" class="icon-btn" aria-label="Звук">🔊</button>
+        <button id="btn-reset-progress" class="link-btn">Сбросить прогресс</button>
+      </footer>
+    </section>
+
+    <!-- Экран задачки -->
+    <section id="screen-puzzle" class="screen hidden">
+      <header class="top">
+        <button id="btn-back" class="icon-btn" aria-label="К уровням">⬅</button>
+        <div id="level-title" class="level-title"></div>
+        <div class="stats">
+          <span id="streak" class="pill">🔥 0</span>
+          <span id="puzzle-stars" class="pill">⭐ 0</span>
+        </div>
+      </header>
+
+      <div id="board-wrap">
+        <div id="board" aria-label="Шахматная доска"></div>
+        <div id="promo" class="promo hidden"></div>
       </div>
-    </main>
+
+      <div id="banner" class="banner">
+        <span id="turn-dot" class="turn-dot"></span>
+        <span id="banner-text">Загрузка…</span>
+        <span id="feedback" class="feedback"></span>
+      </div>
+
+      <div id="progress-dots" class="dots"></div>
+
+      <div id="controls" class="controls">
+        <button id="btn-hint" class="ctrl"><span class="ico">💡</span><span>Подсказка</span></button>
+        <button id="btn-retry" class="ctrl hidden"><span class="ico">🔄</span><span>Ещё раз</span></button>
+        <button id="btn-solution" class="ctrl hidden"><span class="ico">👁</span><span>Решение</span></button>
+        <button id="btn-next" class="ctrl primary hidden"><span class="ico">➡</span><span>Дальше</span></button>
+      </div>
+    </section>
   </div>
+
   <script src="chess.min.js"></script>
   <script src="puzzles.js"></script>
   <script src="app.js"></script>
