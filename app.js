@@ -70,12 +70,9 @@ function loadPuzzle(index) {
 }
 
 function renderBoard() {
-  const board = game.board();
   document.querySelectorAll('.square').forEach(sq => {
     const coord = sq.dataset.coord;
-    const file = coord.charCodeAt(0) - 97;
-    const rank = 8 - parseInt(coord[1]);
-    const piece = board[rank][file];
+    const piece = game.get(coord);
     if (piece) {
       const code = piece.color === 'w' ? piece.type.toUpperCase() : piece.type;
       const imgName = PIECES[code];
@@ -137,6 +134,7 @@ function clearHighlights() {
 function checkResult(move) {
   const puzzle = PUZZLES[currentIndex];
   if (game.in_checkmate() || move.san === puzzle.solution) {
+    // Success
     let earned = 3;
     if (errors > 0) earned = 2;
     if (usedHint) earned = 1;
@@ -154,6 +152,7 @@ function checkResult(move) {
     messageEl.textContent = 'Шах! Продолжай...';
   } else {
     messageEl.textContent = 'Попробуй ещё раз';
+    // undo wrong move for puzzles that are not multi-move
     game.undo();
     renderBoard();
     errors++;
@@ -173,6 +172,7 @@ document.getElementById('hint').addEventListener('click', () => {
   usedHint = true;
   const puzzle = PUZZLES[currentIndex];
   messageEl.textContent = `Подсказка: ${puzzle.solution}`;
+  // try to highlight
   const moves = game.moves({ verbose: true });
   const hintMove = moves.find(m => m.san === puzzle.solution || m.san.replace('#','') === puzzle.solution.replace('#',''));
   if (hintMove) {
@@ -182,4 +182,5 @@ document.getElementById('hint').addEventListener('click', () => {
   }
 });
 
+// Add next button behavior via reset for now
 initBoard();
