@@ -1,5 +1,5 @@
 /* Офлайн-кэш: сначала кэш, потом сеть. При обновлении версии старый кэш удаляется. */
-const CACHE = 'chess-kids-v2';
+const CACHE = 'chess-kids-v3';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './puzzles.js', './chess.min.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',

@@ -7,7 +7,7 @@
 
   const STORE_KEY = 'chessKidsProgress.v1';
   const FILES = 'abcdefgh';
-  const PIECE_CODE = { w: { k: 'wK', q: 'wQ', r: 'wR', b: 'bB', n: 'wN', p: 'wP' },
+  const PIECE_CODE = { w: { k: 'wK', q: 'wQ', r: 'wR', b: 'wB', n: 'wN', p: 'wP' },
                        b: { k: 'bK', q: 'bQ', r: 'bR', b: 'bB', n: 'bN', p: 'bP' } };
 
   const $ = (id) => document.getElementById(id);
@@ -143,7 +143,9 @@
     if (lastMove) {
       [lastMove.from, lastMove.to].forEach(c => { const e = sqEl(c); if (e) e.classList.add('last'); });
     }
-    if (game.in_check()) {
+    // до вступительного хода соперника шах стоит его королю — не подсвечиваем,
+    // чтобы задачка не выглядела так, будто шах уже поставлен в начале
+    if (game.in_check() && ply >= 1) {
       const turn = game.turn();
       boardEl.querySelectorAll('.square').forEach(sq => {
         const p = game.get(sq.dataset.coord);
