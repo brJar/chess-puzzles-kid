@@ -2,7 +2,8 @@
  * Путь к картинке фигуры строится только через Themes.pieceUrl().
  * Выбранные тема и набор хранятся в progress.settings.theme / progress.settings.pieceSet
  * и синхронизируются с аккаунтом вместе с остальным прогрессом.
- * Наборы фигур взяты с Lichess (lichess-org/lila, public/piece) под свободными лицензиями — см. README.
+ * Набор pseudo3d («Объёмные», псевдо-3D) нарисован для этого приложения с нуля (CC0).
+ * Остальные наборы фигур взяты с Lichess (lichess-org/lila, public/piece) под свободными лицензиями — см. README.
  */
 (function (root) {
   'use strict';
@@ -28,9 +29,10 @@
     fantasy:     { name: 'Фэнтези', folder: 'pieces/fantasy/', ext: '.svg', author: 'Maurizio Monge', license: 'MIT' },
     rhosgfx:     { name: 'Мягкие', folder: 'pieces/rhosgfx/', ext: '.svg', author: 'RhosGFX', license: 'CC0-1.0' },
     'kiwen-suwi': { name: 'Кругляши', folder: 'pieces/kiwen-suwi/', ext: '.svg', author: 'neverRare', license: 'CC-BY-4.0' },
-    totoy:       { name: 'Малыши', folder: 'pieces/totoy/', ext: '.svg', author: 'Kosal Sen', license: 'CC-BY-4.0' }
+    totoy:       { name: 'Малыши', folder: 'pieces/totoy/', ext: '.svg', author: 'Kosal Sen', license: 'CC-BY-4.0' },
+    pseudo3d:    { name: 'Объёмные', folder: 'pieces/pseudo3d/', ext: '.svg', author: 'собственный набор приложения', license: 'CC0-1.0' }
   };
-  const SET_ORDER = ['cburnett', 'merida', 'chessnut', 'fantasy', 'rhosgfx', 'kiwen-suwi', 'totoy'];
+  const SET_ORDER = ['cburnett', 'merida', 'chessnut', 'fantasy', 'rhosgfx', 'kiwen-suwi', 'totoy', 'pseudo3d'];
   const PIECES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
   let current = { theme: 'default', pieceSet: 'cburnett' };
 
