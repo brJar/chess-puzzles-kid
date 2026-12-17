@@ -7,7 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const START_RATING = 800;
-  const DEFAULT_SETTINGS = { sound: true, theme: 'default', pieceSet: 'cburnett' };
+  const DEFAULT_SETTINGS = { sound: true, theme: 'default', pieceSet: 'cburnett', coords: true, soundSet: 'standard' };
 
   function defaults() {
     return {
@@ -43,7 +43,9 @@
     out.settings = {
       sound: sound,
       theme: typeof s.theme === 'string' && /^[a-z0-9-]{1,24}$/.test(s.theme) ? s.theme : DEFAULT_SETTINGS.theme,
-      pieceSet: typeof s.pieceSet === 'string' && /^[a-z0-9-]{1,24}$/.test(s.pieceSet) ? s.pieceSet : DEFAULT_SETTINGS.pieceSet
+      pieceSet: typeof s.pieceSet === 'string' && /^[a-z0-9-]{1,24}$/.test(s.pieceSet) ? s.pieceSet : DEFAULT_SETTINGS.pieceSet,
+      coords: typeof s.coords === 'boolean' ? s.coords : DEFAULT_SETTINGS.coords,
+      soundSet: typeof s.soundSet === 'string' && /^[a-z0-9-]{1,24}$/.test(s.soundSet) ? s.soundSet : DEFAULT_SETTINGS.soundSet
     };
     out.stars = Object.values(out.solved).reduce((a, b) => a + b, 0);
     return out;

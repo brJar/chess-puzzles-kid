@@ -20,12 +20,22 @@
   const defaultProgress = () => CP.defaults();
   let progress = defaultProgress();
 
+  // Применяет оформление (тема доски, набор фигур, координаты) и перерисовывает доску, если набор сменился
+  let appliedSet = null;
+  function applySettings() {
+    Themes.apply(progress.settings);
+    const set = Themes.current().pieceSet;
+    if (appliedSet !== null && appliedSet !== set && game && !$('screen-puzzle').classList.contains('hidden')) renderBoard();
+    appliedSet = set;
+    if (typeof preloadSounds === 'function') preloadSounds();
+  }
+
   function loadProgress() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
       progress = CP.normalize(raw ? JSON.parse(raw) : null);
     } catch (e) { progress = defaultProgress(); }
-    Themes.apply(progress.settings);
+    applySettings();
   }
   function storeLocal() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {}
@@ -56,7 +66,7 @@
       const merged = CP.merge(progress, serverProgress);
       progress = merged;
       storeLocal();
-      Themes.apply(progress.settings);
+      applySettings();
     }
     async function push() {
       if (!auth || busy) return;
@@ -106,7 +116,7 @@
         // при выходе прогресс аккаунта не остаётся на общем устройстве
         progress = defaultProgress();
         storeLocal();
-        Themes.apply(progress.settings);
+        applySettings();
       }
       onChange();
     }
@@ -119,33 +129,57 @@
     };
   })();
 
-  // ---------- Звук (WebAudio, без файлов) ----------
-  let audioCtx = null;
-  function tone(freq, dur, type, gain, delay) {
+  // ---------- Звук: настоящие шахматные звуки Lichess (mp3), набор выбирается в настройках ----------
+  const SOUND_SETS = {
+    standard: { name: 'Стандарт' },
+    piano: { name: 'Пианино' },
+    nes: { name: '8 бит' },
+    sfx: { name: 'Эффекты' }
+  };
+  const SOUND_ORDER = ['standard', 'piano', 'nes', 'sfx'];
+  const SOUND_FILES = ['Move', 'Capture', 'Check', 'Error', 'Confirmation', 'Victory', 'Checkmate'];
+  const soundCache = {};
+  const soundLog = [];   // для автотестов: какие звуки запускались
+  function soundSetId() {
+    const id = progress.settings.soundSet;
+    return SOUND_SETS[id] ? id : 'standard';
+  }
+  function soundUrl(file, set) { return 'sound/' + (set || soundSetId()) + '/' + file + '.mp3'; }
+  function getAudio(file, set) {
+    const url = soundUrl(file, set);
+    if (!soundCache[url]) { const a = new Audio(url); a.preload = 'auto'; soundCache[url] = a; }
+    return soundCache[url];
+  }
+  function preloadSounds(set) { SOUND_FILES.forEach(f => { try { getAudio(f, set); } catch (e) {} }); }
+  function playSound(file) {
     if (!progress.settings.sound) return;
+    soundLog.push(soundSetId() + '/' + file);
+    if (soundLog.length > 50) soundLog.shift();
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const t0 = audioCtx.currentTime + (delay || 0);
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = type || 'sine';
-      o.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(gain || 0.2, t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g); g.connect(audioCtx.destination);
-      o.start(t0); o.stop(t0 + dur + 0.02);
+      const base = getAudio(file);
+      const a = base.cloneNode();
+      a.volume = 0.9;
+      const pr = a.play();
+      if (pr && pr.catch) pr.catch(() => {});
     } catch (e) {}
   }
   const sounds = {
-    move: () => tone(420, 0.09, 'triangle', 0.18),
-    capture: () => { tone(300, 0.08, 'square', 0.12); tone(200, 0.12, 'square', 0.1, 0.05); },
-    wrong: () => { tone(220, 0.18, 'sine', 0.15); tone(180, 0.22, 'sine', 0.15, 0.12); },
-    success: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.11)); },
-    hint: () => tone(880, 0.12, 'sine', 0.12),
-    levelUp: () => { [659, 784, 988, 1318].forEach((f, i) => tone(f, 0.25, 'sine', 0.2, i * 0.12)); }
+    move: () => playSound('Move'),
+    capture: () => playSound('Capture'),
+    check: () => playSound('Check'),
+    mate: () => playSound('Checkmate'),
+    wrong: () => playSound('Error'),
+    success: () => playSound('Victory'),
+    hint: () => playSound('Confirmation'),
+    levelUp: () => playSound('Confirmation')
   };
+  // звук сделанного хода: взятие — Capture, шах — Check, иначе Move (как на Lichess)
+  function moveSound(m) {
+    if (game.in_check()) { if (game.in_checkmate()) sounds.mate(); else sounds.check(); }
+    else if (m && m.captured) sounds.capture();
+    else sounds.move();
+  }
+
 
   // ---------- Уровни ----------
   const byLevel = {};
@@ -363,7 +397,7 @@
       const m = game.move(uciMove(p.moves[0]));
       flyPiece(m, () => {
         lastMove = m;
-        (m.captured ? sounds.capture : sounds.move)();
+        moveSound(m);
         ply = 1;
         renderBoard();
         phase = 'play';
@@ -398,7 +432,7 @@
     selected = null;
     hintSquares = null;
     lastMove = mv;
-    (mv.captured ? sounds.capture : sounds.move)();
+    moveSound(mv);
     renderBoard();
     if (isAcceptable(mv)) {
       ply++;
@@ -421,7 +455,7 @@
     if (!m) { phase = 'play'; return; }
     flyPiece(m, () => {
       lastMove = m;
-      (m.captured ? sounds.capture : sounds.move)();
+      moveSound(m);
       ply++;
       renderBoard();
       phase = 'play';
@@ -646,7 +680,7 @@
       const m = game.move(uciMove(puzzle.moves[ply]));
       flyPiece(m, () => {
         lastMove = m;
-        (m.captured ? sounds.capture : sounds.move)();
+        moveSound(m);
         ply++;
         renderBoard();
         later(step, 650);
@@ -812,6 +846,111 @@
     renderLevels();
   }
 
+  // ---------- Экран настроек (доска и фигуры) ----------
+  function buildPreview() {
+    const b = $('preview-board');
+    if (b.childElementCount) return;
+    // маленькая позиция для предпросмотра: по 6 фигур каждого цвета
+    const layout = { a8: 'bR', d8: 'bQ', g8: 'bK', b7: 'bP', e7: 'bB', f6: 'bN', c3: 'wN', d2: 'wP', f2: 'wB', a1: 'wR', d1: 'wQ', g1: 'wK' };
+    for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) {
+      const coord = FILES[f] + (r + 1);
+      const sq = document.createElement('div');
+      sq.className = 'square ' + ((f + r + 1) % 2 === 1 ? 'dark' : 'light');
+      sq.dataset.coord = coord;
+      if (r === 0) { const c = document.createElement('span'); c.className = 'coord file'; c.textContent = coord[0]; sq.appendChild(c); }
+      if (f === 0) { const c = document.createElement('span'); c.className = 'coord rank'; c.textContent = coord[1]; sq.appendChild(c); }
+      if (layout[coord]) { const d = document.createElement('div'); d.className = 'piece'; d.dataset.piece = layout[coord]; sq.appendChild(d); }
+      b.appendChild(sq);
+    }
+  }
+  function renderSettings() {
+    buildPreview();
+    const st = progress.settings;
+    $('preview-board').querySelectorAll('.piece').forEach(d => { d.style.backgroundImage = "url('" + Themes.pieceUrl(d.dataset.piece) + "')"; });
+    const tl = $('theme-list');
+    tl.innerHTML = '';
+    Themes.THEME_ORDER.forEach(id => {
+      const t = Themes.THEMES[id];
+      const btn = document.createElement('button');
+      btn.className = 'theme-opt' + (st.theme === id || (!Themes.THEMES[st.theme] && id === 'default') ? ' active' : '');
+      btn.dataset.theme = id;
+      btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+      const sw = document.createElement('span');
+      sw.className = 'swatch';
+      for (let i = 0; i < 4; i++) { const c = document.createElement('i'); c.style.background = i % 3 === 0 ? t.vars['--light'] : t.vars['--dark']; sw.appendChild(c); }
+      const nm = document.createElement('span');
+      nm.className = 'opt-name';
+      nm.textContent = t.name;
+      btn.appendChild(sw); btn.appendChild(nm);
+      btn.addEventListener('click', () => { progress.settings.theme = id; saveProgress(); applySettings(); renderSettings(); });
+      tl.appendChild(btn);
+    });
+    const sl = $('set-list');
+    sl.innerHTML = '';
+    Themes.SET_ORDER.forEach(id => {
+      const set = Themes.PIECE_SETS[id];
+      const btn = document.createElement('button');
+      btn.className = 'set-opt' + (Themes.current().pieceSet === id ? ' active' : '');
+      btn.dataset.set = id;
+      btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
+      const pv = document.createElement('span');
+      pv.className = 'set-preview';
+      ['wN', 'bQ'].forEach(code => { const im = document.createElement('img'); im.src = Themes.pieceUrl(code, id); im.alt = ''; im.loading = 'lazy'; pv.appendChild(im); });
+      const nm = document.createElement('span');
+      nm.className = 'opt-name';
+      nm.textContent = set.name;
+      btn.appendChild(pv); btn.appendChild(nm);
+      btn.addEventListener('click', () => { progress.settings.pieceSet = id; saveProgress(); applySettings(); renderSettings(); });
+      sl.appendChild(btn);
+    });
+    $('set-coords').checked = st.coords !== false;
+    $('set-sound').checked = !!st.sound;
+    const sl2 = $('sound-set-list');
+    sl2.innerHTML = '';
+    SOUND_ORDER.forEach(id => {
+      const btn = document.createElement('button');
+      btn.className = 'sound-opt' + (soundSetId() === id ? ' active' : '');
+      btn.dataset.sound = id;
+      btn.setAttribute('aria-pressed', soundSetId() === id ? 'true' : 'false');
+      btn.innerHTML = '<span class="snd-ico">🔊</span><span class="opt-name"></span>';
+      btn.querySelector('.opt-name').textContent = SOUND_SETS[id].name;
+      btn.disabled = !st.sound;
+      btn.addEventListener('click', () => {
+        progress.settings.soundSet = id;
+        saveProgress();
+        preloadSounds(id);
+        playSound('Move');   // послушать выбранный набор
+        renderSettings();
+      });
+      sl2.appendChild(btn);
+    });
+    const cl = $('credits-list');
+    if (!cl.childElementCount) {
+    const lh = document.createElement('li'); lh.textContent = 'Фигуры:'; cl.appendChild(lh);
+    Themes.SET_ORDER.forEach(id => {
+      const set = Themes.PIECE_SETS[id];
+      const li = document.createElement('li');
+      li.textContent = set.name + ' — ' + set.author + ', ' + set.license;
+      cl.appendChild(li);
+    });
+    const sh = document.createElement('li'); sh.textContent = 'Звуки: Lichess (lichess-org/lila), AGPL-3.0+; наборы «Пианино», «8 бит», «Эффекты» — Enigmahack'; cl.appendChild(sh);
+    }
+  }
+  function showSettings() {
+    $('screen-levels').classList.add('hidden');
+    $('screen-settings').classList.remove('hidden');
+    renderSettings();
+    window.scrollTo(0, 0);
+  }
+  $('btn-settings').addEventListener('click', showSettings);
+  $('settings-back').addEventListener('click', () => {
+    $('screen-settings').classList.add('hidden');
+    $('screen-levels').classList.remove('hidden');
+    renderLevels();
+  });
+  $('set-coords').addEventListener('change', (e) => { progress.settings.coords = e.target.checked; saveProgress(); applySettings(); });
+  $('set-sound').addEventListener('change', (e) => { progress.settings.sound = e.target.checked; saveProgress(); renderLevels(); });
+
   $('btn-sound').addEventListener('click', () => {
     progress.settings.sound = !progress.settings.sound;
     saveProgress();
@@ -830,6 +969,7 @@
 
   // ---------- Старт ----------
   loadProgress();
+  preloadSounds();
   if (typeof Chess === 'undefined' || !PUZZLES.length) {
     $('levels').textContent = 'Ошибка загрузки';
   } else {
@@ -845,6 +985,7 @@
 
   // для автотестов
   window.__app = {
+    sounds: () => soundLog.slice(),
     sync: Sync,
     state: () => ({ phase, ply, level, rated, lastDelta, rating: progress.rating, mistakes, hintStage, usedHint, sawSolution, playerColor, flipped, id: puzzle && puzzle.id, fen: game && game.fen(), expected: puzzle && puzzle.moves[ply] }),
     progress: () => progress
