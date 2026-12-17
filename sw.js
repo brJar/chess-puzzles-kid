@@ -1,11 +1,11 @@
-/* Офлайн-кэш: сначала кэш, потом сеть. При обновлении версии старый кэш удаляется. */
-const CACHE = 'chess-kids-v3';
+/* Офлайн-кэш: сначала сеть (чтобы обновления доходили сразу), без сети — кэш.
+ * При изменении версии CACHE старый кэш удаляется. Запросы к /api/ (аккаунт) никогда не кэшируются. */
+const CACHE = 'chess-kids-v4';
+const PIECE_SET = 'cburnett';
 const ASSETS = [
-  './', './index.html', './style.css', './app.js', './puzzles.js', './chess.min.js', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
-  './pieces/wK.svg', './pieces/wQ.svg', './pieces/wR.svg', './pieces/wB.svg', './pieces/wN.svg', './pieces/wP.svg',
-  './pieces/bK.svg', './pieces/bQ.svg', './pieces/bR.svg', './pieces/bB.svg', './pieces/bN.svg', './pieces/bP.svg'
-];
+  './', './index.html', './style.css', './app.js', './puzzles.js', './chess.min.js', './themes.js', './progress-merge.js', './manifest.json',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
+].concat(['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'].map((c) => './pieces/' + PIECE_SET + '/' + c + '.svg'));
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
@@ -14,8 +14,9 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  // Сначала сеть (чтобы обновления доходили сразу), при отсутствии сети — кэш.
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(req).then((res) => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }

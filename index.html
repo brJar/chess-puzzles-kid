@@ -18,11 +18,15 @@
     <section id="screen-levels" class="screen">
       <header class="top">
         <h1>Шахматные задачки</h1>
+        <button id="btn-account" class="account-btn">👤 Войти</button>
+      </header>
+      <div class="top sub">
         <div class="stats">
           <span id="total-stars" class="pill">⭐ 0</span>
           <span id="best-streak" class="pill">🔥 0</span>
         </div>
-      </header>
+        <div id="sync-note" class="sync-note"></div>
+      </div>
       <div id="levels" class="levels"></div>
       <footer class="bottom">
         <button id="btn-sound" class="icon-btn" aria-label="Звук">🔊</button>
@@ -37,7 +41,7 @@
         <div id="level-title" class="level-title"></div>
         <div class="stats">
           <span id="streak" class="pill">🔥 0</span>
-          <span id="puzzle-stars" class="pill">⭐ 0</span>
+          <span class="pill rating-pill"><span id="puzzle-rating">📈 800</span><span id="rating-delta" class="delta"></span></span>
         </div>
       </header>
 
@@ -61,9 +65,35 @@
         <button id="btn-next" class="ctrl primary hidden"><span class="ico">➡</span><span>Дальше</span></button>
       </div>
     </section>
+
+    <!-- Вход / регистрация -->
+    <div id="auth" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div class="modal-card">
+        <button id="auth-close" class="modal-close" aria-label="Закрыть">✕</button>
+        <h2 id="auth-title">Аккаунт</h2>
+        <form id="auth-form" autocomplete="on">
+          <div class="tabs">
+            <button type="button" id="tab-login" class="tab active">Вход</button>
+            <button type="button" id="tab-signup" class="tab">Регистрация</button>
+          </div>
+          <label>Имя<input id="auth-name" name="username" autocomplete="username" maxlength="24" required></label>
+          <label>Пароль<input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+          <div id="auth-error" class="auth-error" role="alert"></div>
+          <button type="submit" id="auth-submit" class="ctrl primary wide">Войти</button>
+          <p class="auth-hint">Звёзды, серия и рейтинг сохранятся в аккаунте и будут на любом устройстве.</p>
+        </form>
+        <div id="auth-user" class="hidden">
+          <p>Вход выполнен: <b id="auth-user-name"></b></p>
+          <p class="auth-hint">Прогресс сохраняется в аккаунте автоматически.</p>
+          <button id="btn-logout" class="ctrl wide">Выйти</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="chess.min.js"></script>
+  <script src="themes.js"></script>
+  <script src="progress-merge.js"></script>
   <script src="puzzles.js"></script>
   <script src="app.js"></script>
 </body>

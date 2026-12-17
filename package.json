@@ -1,0 +1,13 @@
+{
+  "name": "chess-puzzles-kid",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PWA: шахматные задачки (Lichess) в стиле chess.com Puzzles — для детей и взрослых, с аккаунтами.",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
