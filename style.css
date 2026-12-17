@@ -92,7 +92,7 @@ body {
 .square.dark { background: var(--dark); }
 .square.last { box-shadow: inset 0 0 0 100px var(--last); }
 .square.selected::before { content: ''; position: absolute; inset: 0; background: var(--selected); }
-.square.hint-from::before { content: ''; position: absolute; inset: 0; background: rgba(61, 139, 253, 0.45); }
+.square.hint-from::before { content: ''; position: absolute; inset: 0; background: var(--hint-from); }
 .square.hint-to::after {
   content: ''; position: absolute; width: 86%; height: 86%; border-radius: 50%;
   border: 5px solid var(--hint); z-index: 2;
@@ -106,7 +106,7 @@ body {
 }
 .square.check::before {
   content: ''; position: absolute; inset: 0;
-  background: radial-gradient(circle, rgba(229,83,75,0.95) 0%, rgba(229,83,75,0.55) 45%, rgba(229,83,75,0) 75%);
+  background: radial-gradient(circle, var(--check) 0%, rgba(229,83,75,0.55) 45%, rgba(229,83,75,0) 75%);
 }
 .coord { position: absolute; font-size: 0.62rem; font-weight: 700; opacity: 0.7; pointer-events: none; }
 .coord.file { right: 2px; bottom: 0; }
@@ -184,3 +184,37 @@ body {
   .banner { margin-top: 6px; padding: 6px 12px; min-height: 44px; font-size: 1.05rem; }
   .controls { padding-bottom: 6px; }
 }
+
+/* --- v2: аккаунт, группы сложности, рейтинг --- */
+:root { --hint-from: rgba(61, 139, 253, 0.45); --check: rgba(229, 83, 75, 0.95); }
+.top.sub { padding-top: 0; flex-wrap: wrap; }
+.account-btn {
+  border: none; background: var(--card); border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12); cursor: pointer; max-width: 50vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sync-note { color: var(--muted); font-size: 0.82rem; flex: 1; text-align: right; }
+.group-title { font-size: 1.05rem; color: var(--muted); margin: 8px 4px 0; }
+.rated-card { background: linear-gradient(135deg, #FFF 0%, #EAF7EA 100%); }
+.rated-card .lvl-icon { background: #DFF3DF; }
+.rating-pill { display: inline-flex; align-items: center; gap: 4px; }
+.delta { font-size: 0.8rem; font-weight: 800; }
+.delta.up { color: var(--good); }
+.delta.down { color: var(--bad); }
+.modal { position: fixed; inset: 0; background: rgba(40, 30, 20, 0.45); display: flex; align-items: center; justify-content: center; z-index: 60; padding: 16px; }
+.modal-card { background: var(--card); border-radius: 22px; padding: 20px 18px; width: 100%; max-width: 380px; position: relative; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+.modal-card h2 { font-size: 1.3rem; margin-bottom: 12px; }
+.modal-close { position: absolute; right: 10px; top: 10px; border: none; background: none; font-size: 1.3rem; cursor: pointer; width: 40px; height: 40px; }
+.tabs { display: flex; gap: 6px; background: #F5EBDD; border-radius: 14px; padding: 4px; margin-bottom: 12px; }
+.tab { flex: 1; border: none; background: none; padding: 10px; border-radius: 10px; font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+.tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+#auth-form label { display: block; font-weight: 700; margin-bottom: 10px; }
+#auth-form input { display: block; width: 100%; margin-top: 4px; padding: 12px; border: 2px solid #EADBC5; border-radius: 12px; font: inherit; font-size: 1.05rem; }
+#auth-form input:focus { outline: none; border-color: var(--accent); }
+.auth-error { color: var(--bad); min-height: 1.3em; font-weight: 700; margin-bottom: 6px; }
+.auth-hint { color: var(--muted); font-size: 0.88rem; margin-top: 10px; }
+.ctrl.wide { width: 100%; flex-direction: row; justify-content: center; padding: 14px; font-size: 1.05rem; }
+#auth-user p { margin-bottom: 8px; }
+.dots.count { color: var(--muted); font-weight: 700; font-size: 0.95rem; }
+.top h1 { font-size: clamp(1.1rem, 5.2vw, 1.35rem); min-width: 0; }
+.account-btn { flex-shrink: 0; max-width: 46vw; }
+.nowrap { white-space: nowrap; }

@@ -7,32 +7,122 @@
 
   const STORE_KEY = 'chessKidsProgress.v1';
   const FILES = 'abcdefgh';
-  const PIECE_CODE = { w: { k: 'wK', q: 'wQ', r: 'wR', b: 'wB', n: 'wN', p: 'wP' },
-                       b: { k: 'bK', q: 'bQ', r: 'bR', b: 'bB', n: 'bN', p: 'bP' } };
+  const CP = window.ChessProgress;
+  const API = 'api/';
+  const AUTH_KEY = 'chessKidsAuth.v1';
 
   const $ = (id) => document.getElementById(id);
   const boardEl = $('board');
   const wrapEl = $('board-wrap');
 
   // ---------- Прогресс ----------
-  const defaultProgress = () => ({ solved: {}, stars: 0, streak: 0, bestStreak: 0, sound: true, lastLevel: 1 });
+  // Прогресс хранится в телефоне (localStorage) и, если выполнен вход, синхронизируется с аккаунтом.
+  const defaultProgress = () => CP.defaults();
   let progress = defaultProgress();
 
   function loadProgress() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
-      if (raw) progress = Object.assign(defaultProgress(), JSON.parse(raw));
-      if (!progress.solved || typeof progress.solved !== 'object') progress.solved = {};
+      progress = CP.normalize(raw ? JSON.parse(raw) : null);
     } catch (e) { progress = defaultProgress(); }
+    Themes.apply(progress.settings);
   }
-  function saveProgress() {
+  function storeLocal() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) {}
   }
+  function saveProgress() {
+    progress.stars = Object.values(progress.solved).reduce((a, b) => a + b, 0);
+    progress.updatedAt = Date.now();
+    storeLocal();
+    Sync.schedule();
+  }
+
+  // ---------- Аккаунт и синхронизация ----------
+  const Sync = (function () {
+    let auth = null;          // { token, name }
+    let timer = null, busy = false, dirty = false, seq = 0;
+    try { auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { auth = null; }
+    try { dirty = localStorage.getItem(AUTH_KEY + '.dirty') === '1'; } catch (e) {}
+    function setDirty(v) { if (v) seq++; dirty = v; try { localStorage.setItem(AUTH_KEY + '.dirty', v ? '1' : '0'); } catch (e) {} }
+    async function call(method, path, body) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (auth && auth.token) headers.Authorization = 'Bearer ' + auth.token;
+      const r = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+      let data = {};
+      try { data = await r.json(); } catch (e) {}
+      return { status: r.status, data };
+    }
+    function adopt(serverProgress) {
+      const merged = CP.merge(progress, serverProgress);
+      progress = merged;
+      storeLocal();
+      Themes.apply(progress.settings);
+    }
+    async function push() {
+      if (!auth || busy) return;
+      busy = true;
+      const mySeq = seq;
+      try {
+        const r = await call('PUT', 'progress', { progress });
+        // если во время отправки прогресс снова изменился — оставляем «не сохранено» и отправляем ещё раз
+        if (r.status === 200) { adopt(r.data.progress); if (mySeq === seq) setDirty(false); else { clearTimeout(timer); timer = setTimeout(push, 500); } }
+        else if (r.status === 401) { logout(true); }
+      } catch (e) { /* нет сети — попробуем позже */ }
+      finally { busy = false; onChange(); }
+    }
+    function schedule() {
+      if (!auth) return;
+      setDirty(true);
+      clearTimeout(timer);
+      timer = setTimeout(push, 800);
+    }
+    async function pull() {
+      if (!auth) return;
+      try {
+        const r = await call('GET', 'progress');
+        if (r.status === 200) {
+          adopt(r.data.progress);
+          auth.name = r.data.name || auth.name;
+          if (dirty || JSON.stringify(CP.normalize(r.data.progress).solved) !== JSON.stringify(progress.solved)) await push();
+        } else if (r.status === 401) logout(true);
+      } catch (e) {}
+      onChange();
+    }
+    async function login(action, name, password) {
+      const r = await call('POST', 'auth', { action, name, password, progress });
+      if (r.status !== 200) return { ok: false, error: r.data.error || 'server', status: r.status, retryAfter: r.data.retryAfter };
+      auth = { token: r.data.token, name: r.data.name };
+      try { localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); } catch (e) {}
+      adopt(r.data.progress);
+      setDirty(false);
+      onChange();
+      return { ok: true };
+    }
+    function logout(expired) {
+      auth = null;
+      try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+      setDirty(false);
+      if (!expired) {
+        // при выходе прогресс аккаунта не остаётся на общем устройстве
+        progress = defaultProgress();
+        storeLocal();
+        Themes.apply(progress.settings);
+      }
+      onChange();
+    }
+    let onChange = () => {};
+    window.addEventListener('online', () => { if (dirty) push(); });
+    return {
+      schedule, pull, push, login, logout,
+      user: () => auth && auth.name, isDirty: () => dirty,
+      onChange: (fn) => { onChange = fn; }
+    };
+  })();
 
   // ---------- Звук (WebAudio, без файлов) ----------
   let audioCtx = null;
   function tone(freq, dur, type, gain, delay) {
-    if (!progress.sound) return;
+    if (!progress.settings.sound) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -59,7 +149,9 @@
 
   // ---------- Уровни ----------
   const byLevel = {};
-  PUZZLES.forEach(p => { (byLevel[p.level] = byLevel[p.level] || []).push(p); });
+  PUZZLES.forEach(p => { (byLevel[String(p.level)] = byLevel[String(p.level)] || []).push(p); });
+  const RATED = 'rated';   // режим «по рейтингу», как основной режим Puzzles на chess.com
+  const levelInfo = (id) => LEVELS.find(l => String(l.id) === String(id));
 
   function levelSolvedCount(lvl) {
     return (byLevel[lvl] || []).filter(p => progress.solved[p.id]).length;
@@ -67,18 +159,13 @@
   function levelStars(lvl) {
     return (byLevel[lvl] || []).reduce((s, p) => s + (progress.solved[p.id] || 0), 0);
   }
-  // Уровень открыт, если предыдущий пройден минимум на 60% (как открытие уровней по порядку)
-  function isUnlocked(lvl) {
-    if (lvl <= 1) return true;
-    const prev = byLevel[lvl - 1] || [];
-    if (!prev.length) return true;
-    return levelSolvedCount(lvl - 1) >= Math.ceil(prev.length * 0.6);
-  }
 
   // ---------- Состояние задачки ----------
   let game = null;
   let puzzle = null;
-  let level = 1;
+  let level = 'b1';         // id уровня (строка) или RATED
+  let rated = false;       // попытка уже учтена в рейтинге
+  let lastDelta = null;
   let ply = 0;             // индекс следующего ожидаемого хода в puzzle.moves
   let playerColor = 'w';
   let flipped = false;
@@ -136,7 +223,7 @@
       if (p) {
         const d = document.createElement('div');
         d.className = 'piece';
-        d.style.backgroundImage = "url('pieces/" + PIECE_CODE[p.color][p.type] + ".svg')";
+        d.style.backgroundImage = "url('" + Themes.pieceUrlFor(p.color, p.type) + "')";
         sq.appendChild(d);
       }
     });
@@ -205,9 +292,16 @@
   }
 
   function renderDots() {
-    const list = byLevel[level] || [];
+    const list = level === RATED ? [] : (byLevel[level] || []);
     const el = $('progress-dots');
     el.innerHTML = '';
+    el.classList.toggle('count', list.length > 20);
+    if (list.length > 20) {
+      // в больших наборах вместо точек — счётчик решённых
+      const done = list.filter(p => progress.solved[p.id]).length;
+      el.textContent = 'Решено ' + done + ' из ' + list.length;
+      return;
+    }
     list.forEach(p => {
       const i = document.createElement('i');
       if (progress.solved[p.id]) i.className = 'done';
@@ -217,10 +311,10 @@
   }
 
   function updateHeader() {
-    const info = LEVELS.find(l => l.id === level);
-    $('level-title').textContent = info ? info.name : '';
+    const info = levelInfo(level);
+    $('level-title').textContent = level === RATED ? 'По рейтингу' : (info ? info.name : '');
+    $('puzzle-rating').textContent = '📈 ' + progress.rating;
     $('streak').textContent = '🔥 ' + progress.streak;
-    $('puzzle-stars').textContent = '⭐ ' + progress.stars;
   }
 
   function showControls(opts) {
@@ -237,11 +331,15 @@
     return m;
   }
 
-  function startPuzzle(p) {
+  function startPuzzle(p, mode) {
     clearTimers();
     puzzle = p;
-    level = p.level;
+    level = mode || String(p.level);
     progress.lastLevel = level;
+    rated = !!progress.attempted[p.id];   // рейтинг меняется только за первую попытку
+    lastDelta = null;
+    $('rating-delta').textContent = '';
+    $('rating-delta').className = 'delta';
     game = new Chess(p.fen);
     ply = 0;
     selected = null;
@@ -336,7 +434,9 @@
     mistakes++;
     sounds.wrong();
     phase = 'failed';
-    if (!counted) { counted = true; progress.streak = 0; saveProgress(); }
+    rateAttempt(false);
+    if (!counted) { counted = true; progress.streak = 0; }
+    saveProgress();
     setBanner('Попробуй ещё раз', 'bad', '✘');
     later(() => {
       game.undo();
@@ -362,6 +462,23 @@
     return { from: u.slice(0, 2), to: u.slice(2, 4) };
   }
 
+  // Рейтинг задачек (как на chess.com): первая попытка решена без ошибок, подсказок и решения — плюс, иначе минус
+  function rateAttempt(success) {
+    if (rated) return;
+    rated = true;
+    progress.attempted[puzzle.id] = 1;
+    lastDelta = CP.ratingDelta(progress.rating, puzzle.rating, success, progress.ratingGames);
+    progress.rating = Math.max(100, progress.rating + lastDelta);
+    progress.ratingGames++;
+    updateHeader();
+    showDelta(lastDelta);
+  }
+  function showDelta(d) {
+    const el = $('rating-delta');
+    el.textContent = (d > 0 ? '+' : '') + d;
+    el.className = 'delta ' + (d >= 0 ? 'up' : 'down');
+  }
+
   function starsEarned() {
     if (sawSolution) return 0;
     if (usedHint) return 1;
@@ -374,9 +491,8 @@
     phase = 'solved';
     const earned = starsEarned();
     const prev = progress.solved[puzzle.id] || 0;
-    const wasUnlocked = LEVELS.map(l => isUnlocked(l.id));
+    rateAttempt(!sawSolution && !usedHint && mistakes === 0);
     if (earned > prev) {
-      progress.stars += earned - prev;
       progress.solved[puzzle.id] = earned;
     } else if (!progress.solved[puzzle.id] && earned === 0 && sawSolution) {
       // решение показано — задачка остаётся нерешённой, чтобы можно было решить самой
@@ -399,11 +515,6 @@
       sounds.success();
       confetti();
       setBanner('Молодец! ' + '⭐'.repeat(Math.max(earned, 1)), 'good', '✔');
-    }
-    const unlockedNow = LEVELS.filter((l, i) => isUnlocked(l.id) && !wasUnlocked[i]);
-    if (unlockedNow.length) {
-      sounds.levelUp();
-      later(() => setBanner('Открыт новый уровень: ' + unlockedNow[0].name + ' 🎉', 'good', ''), 900);
     }
     showControls({ next: true, retry: sawSolution });
   }
@@ -461,7 +572,7 @@
     ['q', 'r', 'b', 'n'].forEach(t => {
       const b = document.createElement('button');
       const img = document.createElement('img');
-      img.src = 'pieces/' + PIECE_CODE[playerColor][t] + '.svg';
+      img.src = Themes.pieceUrlFor(playerColor, t);
       img.alt = t;
       b.appendChild(img);
       b.dataset.promo = t;
@@ -484,6 +595,7 @@
     if (phase === 'failed') { retry(); }
     if (phase !== 'play') return;
     usedHint = true;
+    if (!rated) { rateAttempt(false); saveProgress(); }
     sounds.hint();
     const u = expected();
     if (hintStage === 0) {
@@ -519,6 +631,7 @@
     if (!(phase === 'play' || phase === 'failed')) return;
     clearTimers();
     sawSolution = true;
+    rateAttempt(false);
     game = new Chess(puzzle.fen);
     for (let i = 0; i < ply || i < 1; i++) game.move(uciMove(puzzle.moves[i]));
     if (ply < 1) ply = 1;
@@ -542,7 +655,18 @@
     later(step, 400);
   });
 
+  // Режим «по рейтингу»: нерешённая задачка ближе всего к рейтингу игрока (из всех уровней сложности)
+  function pickRated(excludeId) {
+    const pool = PUZZLES.filter(p => typeof p.level === 'string' && !progress.attempted[p.id] && !progress.solved[p.id] && p.id !== excludeId);
+    const src = pool.length ? pool : PUZZLES.filter(p => !progress.solved[p.id] && p.id !== excludeId);
+    const all = src.length ? src : PUZZLES.filter(p => p.id !== excludeId);
+    all.sort((a, b) => Math.abs(a.rating - progress.rating) - Math.abs(b.rating - progress.rating));
+    const near = all.slice(0, 6);
+    return near[Math.floor(Math.random() * near.length)];
+  }
+
   function nextPuzzle() {
+    if (level === RATED) { startPuzzle(pickRated(puzzle && puzzle.id), RATED); return; }
     const list = byLevel[level] || [];
     const idx = list.findIndex(p => p.id === puzzle.id);
     // следующая нерешённая в этом уровне, иначе следующая по порядку
@@ -550,52 +674,131 @@
       const p = list[(idx + k) % list.length];
       if (!progress.solved[p.id]) { startPuzzle(p); return; }
     }
-    // уровень пройден полностью — следующий открытый уровень или экран уровней
-    const next = LEVELS.find(l => l.id === level + 1);
-    if (next && isUnlocked(next.id)) {
-      const nl = byLevel[next.id] || [];
-      const p = nl.find(x => !progress.solved[x.id]) || nl[0];
-      if (p) { startPuzzle(p); return; }
-    }
-    const p = list[(idx + 1) % list.length];
-    if (p && list.every(x => progress.solved[x.id]) && !next) { showLevels(); return; }
-    startPuzzle(p);
+    startPuzzle(list[(idx + 1) % list.length]);
   }
   $('btn-next').addEventListener('click', nextPuzzle);
 
   $('btn-back').addEventListener('click', showLevels);
 
   // ---------- Экран уровней ----------
+  function levelCard(l) {
+    const id = String(l.id);
+    const list = byLevel[id] || [];
+    const done = levelSolvedCount(id);
+    const btn = document.createElement('button');
+    btn.className = 'level-card';
+    btn.dataset.level = id;
+    btn.innerHTML =
+      '<span class="lvl-icon"><img src="' + Themes.pieceUrl(l.piece) + '" alt=""></span>' +
+      '<span class="lvl-info"><span class="lvl-name"></span>' +
+      '<div class="lvl-sub"></div>' +
+      '<div class="bar"><i style="width:' + (list.length ? Math.round(done / list.length * 100) : 0) + '%"></i></div></span>' +
+      '<span class="lvl-stars">⭐ ' + levelStars(id) + '</span>';
+    btn.querySelector('.lvl-name').textContent = l.name;
+    const sub = btn.querySelector('.lvl-sub');
+    sub.textContent = done + ' из ' + list.length + ' · ';
+    const rng = document.createElement('span');
+    rng.className = 'nowrap';
+    rng.textContent = 'рейтинг ' + l.range;
+    sub.appendChild(rng);
+    btn.addEventListener('click', () => {
+      const p = list.find(x => !progress.solved[x.id]) || list[0];
+      if (!p) return;
+      showPuzzleScreen();
+      startPuzzle(p);
+    });
+    return btn;
+  }
   function renderLevels() {
     const box = $('levels');
     box.innerHTML = '';
-    LEVELS.forEach(l => {
-      const list = byLevel[l.id] || [];
-      const done = levelSolvedCount(l.id);
-      const unlocked = isUnlocked(l.id);
-      const btn = document.createElement('button');
-      btn.className = 'level-card' + (unlocked ? '' : ' locked');
-      btn.dataset.level = l.id;
-      const icon = l.piece ? '<img src="pieces/' + l.piece + '.svg" alt="">' : '<span class="emoji">' + (l.emoji || '⭐') + '</span>';
-      btn.innerHTML =
-        '<span class="lvl-icon">' + (unlocked ? icon : '<span class="emoji">🔒</span>') + '</span>' +
-        '<span class="lvl-info"><span class="lvl-name">' + l.id + '. ' + l.name + '</span>' +
-        '<div class="lvl-sub">' + (unlocked ? done + ' из ' + list.length : 'Реши задачки прошлого уровня') + '</div>' +
-        '<div class="bar"><i style="width:' + (list.length ? Math.round(done / list.length * 100) : 0) + '%"></i></div></span>' +
-        '<span class="lvl-stars">⭐ ' + levelStars(l.id) + '</span>';
-      btn.addEventListener('click', () => {
-        if (!unlocked) { sounds.wrong(); return; }
-        const p = list.find(x => !progress.solved[x.id]) || list[0];
-        if (!p) return;
-        showPuzzleScreen();
-        startPuzzle(p);
-      });
-      box.appendChild(btn);
+    const ratedBtn = document.createElement('button');
+    ratedBtn.className = 'level-card rated-card';
+    ratedBtn.dataset.level = RATED;
+    ratedBtn.innerHTML = '<span class="lvl-icon"><span class="emoji">📈</span></span>' +
+      '<span class="lvl-info"><span class="lvl-name">Задачки по рейтингу</span>' +
+      '<div class="lvl-sub">Мой рейтинг: <b id="my-rating"></b> · задачки под мой уровень</div></span>';
+    ratedBtn.querySelector('#my-rating').textContent = progress.rating;
+    ratedBtn.addEventListener('click', () => { showPuzzleScreen(); startPuzzle(pickRated(), RATED); });
+    box.appendChild(ratedBtn);
+    const groups = [['difficulty', 'Выбери сложность'], ['themes', 'Темы для начинающих']];
+    groups.forEach(([g, title]) => {
+      const h = document.createElement('h2');
+      h.className = 'group-title';
+      h.textContent = title;
+      box.appendChild(h);
+      LEVELS.filter(l => l.group === g).forEach(l => box.appendChild(levelCard(l)));
     });
     $('total-stars').textContent = '⭐ ' + progress.stars;
     $('best-streak').textContent = '🔥 ' + progress.bestStreak;
-    $('btn-sound').textContent = progress.sound ? '🔊' : '🔇';
+    $('btn-sound').textContent = progress.settings.sound ? '🔊' : '🔇';
+    renderAccount();
   }
+
+  function renderAccount() {
+    const name = Sync.user();
+    $('btn-account').textContent = name ? '👤 ' + name : '👤 Войти';
+    $('btn-reset-progress').classList.toggle('hidden', !!name);
+    $('sync-note').textContent = name ? (Sync.isDirty() ? 'Сохраню в аккаунт, когда будет интернет' : 'Прогресс сохранён в аккаунте') : 'Войди, чтобы прогресс сохранялся на всех устройствах';
+  }
+
+  // ---------- Окно входа / регистрации ----------
+  let authMode = 'login';
+  const AUTH_ERRORS = {
+    bad_name: 'Имя: 2–24 буквы или цифры',
+    bad_password: 'Пароль: не меньше 6 символов',
+    name_taken: 'Такое имя уже занято — придумай другое',
+    wrong_credentials: 'Неверное имя или пароль',
+    locked: 'Слишком много попыток. Подожди 5 минут',
+    server: 'Не получилось. Проверь интернет и попробуй ещё раз'
+  };
+  function openAuth() {
+    const name = Sync.user();
+    $('auth-form').classList.toggle('hidden', !!name);
+    $('auth-user').classList.toggle('hidden', !name);
+    $('auth-user-name').textContent = name || '';
+    $('auth-error').textContent = '';
+    setAuthMode(authMode);
+    $('auth').classList.remove('hidden');
+  }
+  function setAuthMode(m) {
+    authMode = m;
+    $('tab-login').classList.toggle('active', m === 'login');
+    $('tab-signup').classList.toggle('active', m === 'signup');
+    $('auth-submit').textContent = m === 'login' ? 'Войти' : 'Создать аккаунт';
+    $('auth-password').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    $('auth-error').textContent = '';
+  }
+  $('btn-account').addEventListener('click', openAuth);
+  $('auth-close').addEventListener('click', () => $('auth').classList.add('hidden'));
+  $('tab-login').addEventListener('click', () => setAuthMode('login'));
+  $('tab-signup').addEventListener('click', () => setAuthMode('signup'));
+  $('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('auth-name').value.trim();
+    const pass = $('auth-password').value;
+    if (name.length < 2) { $('auth-error').textContent = AUTH_ERRORS.bad_name; return; }
+    if (pass.length < 6) { $('auth-error').textContent = AUTH_ERRORS.bad_password; return; }
+    $('auth-submit').disabled = true;
+    $('auth-error').textContent = '';
+    let r;
+    try { r = await Sync.login(authMode, name, pass); } catch (err) { r = { ok: false, error: 'server' }; }
+    $('auth-submit').disabled = false;
+    if (!r.ok) { $('auth-error').textContent = AUTH_ERRORS[r.error] || AUTH_ERRORS.server; return; }
+    $('auth-password').value = '';
+    $('auth').classList.add('hidden');
+    renderLevels();
+  });
+  $('btn-logout').addEventListener('click', () => {
+    if (!confirm('Выйти из аккаунта? Прогресс останется в аккаунте.')) return;
+    Sync.logout();
+    $('auth').classList.add('hidden');
+    renderLevels();
+  });
+  Sync.onChange(() => {
+    if (!$('screen-levels').classList.contains('hidden')) renderLevels();
+    else { renderAccount(); updateHeader(); }
+  });
 
   function showPuzzleScreen() {
     $('screen-levels').classList.add('hidden');
@@ -610,16 +813,16 @@
   }
 
   $('btn-sound').addEventListener('click', () => {
-    progress.sound = !progress.sound;
+    progress.settings.sound = !progress.settings.sound;
     saveProgress();
     renderLevels();
-    if (progress.sound) sounds.hint();
+    if (progress.settings.sound) sounds.hint();
   });
   $('btn-reset-progress').addEventListener('click', () => {
-    if (confirm('Сбросить все звёзды и прогресс?')) {
-      const sound = progress.sound;
+    if (confirm('Сбросить все звёзды и прогресс на этом телефоне?')) {
+      const settings = progress.settings;
       progress = defaultProgress();
-      progress.sound = sound;
+      progress.settings = settings;
       saveProgress();
       renderLevels();
     }
@@ -631,6 +834,7 @@
     $('levels').textContent = 'Ошибка загрузки';
   } else {
     renderLevels();
+    Sync.pull();
   }
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
@@ -641,7 +845,8 @@
 
   // для автотестов
   window.__app = {
-    state: () => ({ phase, ply, level, mistakes, hintStage, usedHint, sawSolution, playerColor, flipped, id: puzzle && puzzle.id, fen: game && game.fen(), expected: puzzle && puzzle.moves[ply] }),
+    sync: Sync,
+    state: () => ({ phase, ply, level, rated, lastDelta, rating: progress.rating, mistakes, hintStage, usedHint, sawSolution, playerColor, flipped, id: puzzle && puzzle.id, fen: game && game.fen(), expected: puzzle && puzzle.moves[ply] }),
     progress: () => progress
   };
 })();
