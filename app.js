@@ -930,7 +930,7 @@
     Themes.SET_ORDER.forEach(id => {
       const set = Themes.PIECE_SETS[id];
       const li = document.createElement('li');
-      li.textContent = set.name + ' — ' + set.author + ', ' + set.license;
+      li.textContent = set.name + ' — ' + set.author + (set.license ? ', ' + set.license : '');
       cl.appendChild(li);
     });
     const sh = document.createElement('li'); sh.textContent = 'Звуки: Lichess (lichess-org/lila), AGPL-3.0+; наборы «Пианино», «8 бит», «Эффекты» — Enigmahack'; cl.appendChild(sh);

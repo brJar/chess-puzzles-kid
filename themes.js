@@ -1,8 +1,9 @@
-/* Реестр тем оформления: цвета доски и подсветок (CSS-переменные) и наборы фигур (pieces/<набор>/wK.svg …).
+/* Реестр тем оформления: цвета доски и подсветок (CSS-переменные) и наборы фигур (pieces/<набор>/wK.svg|webp …).
  * Путь к картинке фигуры строится только через Themes.pieceUrl().
  * Выбранные тема и набор хранятся в progress.settings.theme / progress.settings.pieceSet
  * и синхронизируются с аккаунтом вместе с остальным прогрессом.
  * Набор pseudo3d («Объёмные», псевдо-3D) нарисован для этого приложения с нуля (CC0).
+ * Набор clay («Пластилин»): изображение предоставлено владельцем приложения (Дмитрий Тарасенко); пешки дорисованы в том же стиле.
  * Остальные наборы фигур взяты с Lichess (lichess-org/lila, public/piece) под свободными лицензиями — см. README.
  */
 (function (root) {
@@ -30,9 +31,10 @@
     rhosgfx:     { name: 'Мягкие', folder: 'pieces/rhosgfx/', ext: '.svg', author: 'RhosGFX', license: 'CC0-1.0' },
     'kiwen-suwi': { name: 'Кругляши', folder: 'pieces/kiwen-suwi/', ext: '.svg', author: 'neverRare', license: 'CC-BY-4.0' },
     totoy:       { name: 'Малыши', folder: 'pieces/totoy/', ext: '.svg', author: 'Kosal Sen', license: 'CC-BY-4.0' },
-    pseudo3d:    { name: 'Объёмные', folder: 'pieces/pseudo3d/', ext: '.svg', author: 'собственный набор приложения', license: 'CC0-1.0' }
+    pseudo3d:    { name: 'Объёмные', folder: 'pieces/pseudo3d/', ext: '.svg', author: 'собственный набор приложения', license: 'CC0-1.0' },
+    clay:        { name: 'Пластилин', folder: 'pieces/clay/', ext: '.webp', author: 'изображение предоставлено владельцем приложения (Дмитрий Тарасенко); пешки дорисованы в том же стиле', license: '' }
   };
-  const SET_ORDER = ['cburnett', 'merida', 'chessnut', 'fantasy', 'rhosgfx', 'kiwen-suwi', 'totoy', 'pseudo3d'];
+  const SET_ORDER = ['cburnett', 'merida', 'chessnut', 'fantasy', 'rhosgfx', 'kiwen-suwi', 'totoy', 'pseudo3d', 'clay'];
   const PIECES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
   let current = { theme: 'default', pieceSet: 'cburnett' };
 
