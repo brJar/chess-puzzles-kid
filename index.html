@@ -18,7 +18,8 @@
     <section id="screen-levels" class="screen">
       <header class="top">
         <h1>Шахматные задачки</h1>
-        <button id="btn-account" class="account-btn">👤 Войти</button>
+        <div class="top-actions"><button id="btn-settings" class="icon-btn" aria-label="Настройки доски и фигур">⚙️</button>
+        <button id="btn-account" class="account-btn">👤 Войти</button></div>
       </header>
       <div class="top sub">
         <div class="stats">
@@ -63,6 +64,32 @@
         <button id="btn-retry" class="ctrl hidden"><span class="ico">🔄</span><span>Ещё раз</span></button>
         <button id="btn-solution" class="ctrl hidden"><span class="ico">👁</span><span>Решение</span></button>
         <button id="btn-next" class="ctrl primary hidden"><span class="ico">➡</span><span>Дальше</span></button>
+      </div>
+    </section>
+
+    <!-- Настройки: доска и фигуры -->
+    <section id="screen-settings" class="screen hidden">
+      <header class="top">
+        <button id="settings-back" class="icon-btn" aria-label="Назад">⬅</button>
+        <div class="level-title">Настройки</div>
+        <span style="width:46px"></span>
+      </header>
+      <div class="settings-body">
+        <div id="settings-preview" class="preview" aria-label="Предпросмотр доски">
+          <div id="preview-board" class="preview-board"></div>
+        </div>
+        <h2 class="group-title">Цвет доски</h2>
+        <div id="theme-list" class="theme-list"></div>
+        <h2 class="group-title">Фигуры</h2>
+        <div id="set-list" class="set-list"></div>
+        <h2 class="group-title">Ещё</h2>
+        <label class="toggle-row"><span>Координаты на доске</span><input type="checkbox" id="set-coords"></label>
+        <label class="toggle-row"><span>Звук</span><input type="checkbox" id="set-sound"></label>
+        <div id="sound-set-list" class="sound-list"></div>
+        <details class="credits">
+          <summary>Авторы наборов фигур</summary>
+          <ul id="credits-list"></ul>
+        </details>
       </div>
     </section>
 

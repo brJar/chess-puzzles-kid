@@ -1,11 +1,15 @@
 /* Офлайн-кэш: сначала сеть (чтобы обновления доходили сразу), без сети — кэш.
- * При изменении версии CACHE старый кэш удаляется. Запросы к /api/ (аккаунт) никогда не кэшируются. */
-const CACHE = 'chess-kids-v4';
+ * При изменении версии CACHE старый кэш удаляется. Запросы к /api/ (аккаунт) никогда не кэшируются.
+ * Из наборов фигур заранее кэшируется только классический; выбранный набор попадает в кэш,
+ * когда его загружают (ленивая загрузка), и потом работает без интернета.
+ * Звуки: заранее кэшируется набор standard; выбранный другой набор кэшируется при загрузке. */
+const CACHE = 'chess-kids-v6';
 const PIECE_SET = 'cburnett';
 const ASSETS = [
   './', './index.html', './style.css', './app.js', './puzzles.js', './chess.min.js', './themes.js', './progress-merge.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'
-].concat(['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'].map((c) => './pieces/' + PIECE_SET + '/' + c + '.svg'));
+].concat(['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'].map((c) => './pieces/' + PIECE_SET + '/' + c + '.svg'))
+  .concat(['Move', 'Capture', 'Check', 'Error', 'Confirmation', 'Victory', 'Checkmate'].map((f) => './sound/standard/' + f + '.mp3'));
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

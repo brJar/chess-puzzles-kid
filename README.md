@@ -14,6 +14,7 @@ PWA с шахматными задачками в стиле chess.com Puzzles �
 - Подсказка (сначала фигура, потом поле), решение после двух ошибок, «Дальше». Ошибки мягкие: ✘, ход откатывается.
 - Звёзды (3/2/1), серия 🔥, звук.
 - Аккаунт: регистрация по имени и паролю, прогресс (звёзды, серия, рейтинг, настройки) хранится на сервере и синхронизируется между устройствами. Без входа всё работает в гостевом режиме (localStorage); при входе гостевой прогресс сливается с аккаунтом.
+- Настройки ⚙️ (как «Доска и фигуры» на chess.com): 7 цветов доски с живым предпросмотром, 7 наборов фигур, координаты на доске, звук и набор звуков. Выбор применяется сразу, хранится у гостя в localStorage и синхронизируется с аккаунтом.
 - Офлайн: service worker `sw.js` (запросы /api/ не кэшируются; несохранённое отправляется, когда появится интернет).
 
 ## Устройство
@@ -29,3 +30,34 @@ PWA с шахматными задачками в стиле chess.com Puzzles �
 ## Запуск
 
 Сборки нет. Деплой — Vercel (push в main). Локально статика открывается через любой сервер (`python3 -m http.server`), аккаунты — через `vercel dev`.
+
+## Оформление: доска и фигуры
+
+Темы доски (themes.js): Карамель (исходная), Зелёная (как на chess.com), Коричневая, Синяя, Серая, Фиолетовая, Розовая.
+
+Наборы фигур из репозитория Lichess [lichess-org/lila](https://github.com/lichess-org/lila/tree/master/public/piece), лицензии по [COPYING.md](https://github.com/lichess-org/lila/blob/master/COPYING.md):
+
+| Набор в приложении | Папка | Автор | Лицензия |
+|---|---|---|---|
+| Классика | cburnett | [Colin M. Burnett](https://en.wikipedia.org/wiki/User:Cburnett) | GPL-2.0+ |
+| Мерида | merida | Armando Hernandez Marroquin | GPL-2.0+ |
+| Chessnut | chessnut | [Alexis Luengas](https://github.com/LexLuengas) | Apache-2.0 |
+| Фэнтези | fantasy | [Maurizio Monge](https://github.com/maurimo/chess-art) | MIT |
+| Мягкие | rhosgfx | [RhosGFX](https://rhosgfx.itch.io/) | CC0-1.0 |
+| Кругляши | kiwen-suwi | [neverRare](https://github.com/neverRare) | CC BY 4.0 |
+| Малыши | totoy | Kosal Sen | CC BY 4.0 |
+
+Файлы SVG не изменялись. Наборы с лицензией CC BY-NC-SA (некоммерческие) не использовались.
+
+## Звуки
+
+Системные сигналы WebAudio заменены настоящими шахматными звуками из Lichess ([lichess-org/lila](https://github.com/lichess-org/lila/tree/master/public/sound), `public/sound/<набор>`). Файлы mp3 без изменений: Move, Capture, Check, Checkmate, Error (неверный ход), Confirmation (подсказка), Victory (задачка решена).
+
+| Набор в приложении | Папка | Автор | Лицензия |
+|---|---|---|---|
+| Стандарт | standard | авторы lila | AGPL-3.0+ (лицензия lila по умолчанию) |
+| Пианино | piano | [Enigmahack](https://github.com/Enigmahack) | AGPL-3.0+ |
+| 8 бит | nes | [Enigmahack](https://github.com/Enigmahack) | AGPL-3.0+ |
+| Эффекты | sfx | [Enigmahack](https://github.com/Enigmahack) | AGPL-3.0+ |
+
+Набор lisp (CC BY-NC-SA) не использовался. Звуки chess.com не использовались.

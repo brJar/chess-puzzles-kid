@@ -1,24 +1,36 @@
-/* Реестр тем оформления (доска, подсветки, набор фигур).
- * Сейчас есть одна тема — "default" (текущий вид). Чтобы добавить новую: добавьте запись в THEMES
- * и/или папку pieces/<набор>/ с файлами wK.svg … bP.svg и запись в PIECE_SETS.
+/* Реестр тем оформления: цвета доски и подсветок (CSS-переменные) и наборы фигур (pieces/<набор>/wK.svg …).
+ * Путь к картинке фигуры строится только через Themes.pieceUrl().
  * Выбранные тема и набор хранятся в progress.settings.theme / progress.settings.pieceSet
  * и синхронизируются с аккаунтом вместе с остальным прогрессом.
+ * Наборы фигур взяты с Lichess (lichess-org/lila, public/piece) под свободными лицензиями — см. README.
  */
 (function (root) {
   'use strict';
+  const hl = (rgb) => ({ '--selected': 'rgba(' + rgb + ', 0.75)', '--last': 'rgba(' + rgb + ', 0.45)' });
+  const COMMON = { '--hint': '#3D8BFD', '--hint-from': 'rgba(61, 139, 253, 0.45)', '--check': 'rgba(229, 83, 75, 0.95)' };
+  const board = (name, light, dark, rgb) => ({ name, vars: Object.assign({ '--light': light, '--dark': dark }, hl(rgb), COMMON) });
+
   const THEMES = {
-    default: {
-      name: 'Карамель',
-      vars: {
-        '--light': '#F3E3C3', '--dark': '#E0A96D',
-        '--selected': 'rgba(255, 214, 64, 0.75)', '--last': 'rgba(255, 214, 64, 0.45)',
-        '--hint': '#3D8BFD', '--hint-from': 'rgba(61, 139, 253, 0.45)', '--check': 'rgba(229, 83, 75, 0.95)'
-      }
-    }
+    default:  board('Карамель', '#F3E3C3', '#E0A96D', '255, 214, 64'),
+    green:    board('Зелёная', '#EEEED2', '#769656', '255, 255, 51'),
+    brown:    board('Коричневая', '#F0D9B5', '#B58863', '255, 255, 51'),
+    blue:     board('Синяя', '#DEE3E6', '#8CA2AD', '255, 255, 51'),
+    grey:     board('Серая', '#D9D9D9', '#9A9A9A', '255, 235, 59'),
+    purple:   board('Фиолетовая', '#E8E0F0', '#9F90B0', '255, 235, 59'),
+    pink:     board('Розовая', '#FCE4EF', '#F2A7C6', '255, 235, 59')
   };
+  const THEME_ORDER = ['default', 'green', 'brown', 'blue', 'grey', 'purple', 'pink'];
+
   const PIECE_SETS = {
-    cburnett: { name: 'Классика (Lichess cburnett)', folder: 'pieces/cburnett/', ext: '.svg' }
+    cburnett:    { name: 'Классика', folder: 'pieces/cburnett/', ext: '.svg', author: 'Colin M. Burnett', license: 'GPL-2.0+' },
+    merida:      { name: 'Мерида', folder: 'pieces/merida/', ext: '.svg', author: 'Armando Hernandez Marroquin', license: 'GPL-2.0+' },
+    chessnut:    { name: 'Chessnut', folder: 'pieces/chessnut/', ext: '.svg', author: 'Alexis Luengas', license: 'Apache-2.0' },
+    fantasy:     { name: 'Фэнтези', folder: 'pieces/fantasy/', ext: '.svg', author: 'Maurizio Monge', license: 'MIT' },
+    rhosgfx:     { name: 'Мягкие', folder: 'pieces/rhosgfx/', ext: '.svg', author: 'RhosGFX', license: 'CC0-1.0' },
+    'kiwen-suwi': { name: 'Кругляши', folder: 'pieces/kiwen-suwi/', ext: '.svg', author: 'neverRare', license: 'CC-BY-4.0' },
+    totoy:       { name: 'Малыши', folder: 'pieces/totoy/', ext: '.svg', author: 'Kosal Sen', license: 'CC-BY-4.0' }
   };
+  const SET_ORDER = ['cburnett', 'merida', 'chessnut', 'fantasy', 'rhosgfx', 'kiwen-suwi', 'totoy'];
   const PIECES = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
   let current = { theme: 'default', pieceSet: 'cburnett' };
 
@@ -37,12 +49,25 @@
     const st = document.documentElement.style;
     const vars = THEMES[t].vars;
     for (const k in vars) st.setProperty(k, vars[k]);
+    const root = document.documentElement;
+    root.classList.toggle('no-coords', !!(settings && settings.coords === false));
+    root.dataset.boardTheme = t;
+    root.dataset.pieceSet = s;
+    preloadSet(s);
     return current;
   }
+  // Набор подгружается, когда выбран (ленивая загрузка); service worker кладёт его в кэш для офлайна
+  const preloaded = {};
+  function preloadSet(setId) {
+    if (preloaded[setId] || typeof Image === 'undefined') return;
+    preloaded[setId] = true;
+    PIECES.forEach(c => { const im = new Image(); im.src = pieceUrl(c, setId); });
+  }
+  function setUrls(setId) { return PIECES.map(c => pieceUrl(c, setId)); }
   function allAssetUrls() {
     const out = [];
     for (const s in PIECE_SETS) PIECES.forEach(c => out.push(pieceUrl(c, s)));
     return out;
   }
-  root.Themes = { THEMES, PIECE_SETS, PIECES, pieceUrl, pieceUrlFor, apply, allAssetUrls, current: () => current };
+  root.Themes = { THEMES, THEME_ORDER, PIECE_SETS, SET_ORDER, PIECES, pieceUrl, pieceUrlFor, apply, preloadSet, setUrls, allAssetUrls, current: () => current };
 })(typeof self !== 'undefined' ? self : this);
